@@ -32,7 +32,7 @@ def server(tmp_path: Path) -> Iterator[dict[str, Any]]:
 def test_job_and_lease_are_taken_in_one_step(server: dict[str, Any]) -> None:
     worker, other = RedisWQ(**server), RedisWQ(**server)
     in_script = []
-    db = redis.Redis(port=server["port"])  # Without it, redis-py 6 ends the monitor
+    db = redis.Redis(port=server["port"])  # A client that is freed ends its monitor
     with db.monitor() as monitor:
         assert worker.lease() == JOB
         other.check_expired_leases()
@@ -171,3 +171,22 @@ def test_job_is_given_up_after_max_retries(
     assert worker.empty()
     (record,) = caplog.records
     assert (record.name, record.levelname) == ("rediswq", "WARNING")
+
+
+def test_queue_is_not_empty_while_a_job_is_put_back(
+    server: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    worker, other = RedisWQ(**server), RedisWQ(**server)
+    assert worker.lease() == JOB
+    redis.Redis(port=server["port"]).delete(worker._lease_key(JOB))
+    execute_command = worker._db.execute_command
+
+    def execute_before_other_puts_it_back(*args: Any, **kwargs: Any) -> Any:
+        result = execute_command(*args, **kwargs)
+        other.check_expired_leases()
+        return result
+
+    monkeypatch.setattr(
+        worker._db, "execute_command", execute_before_other_puts_it_back
+    )
+    assert not worker.empty()

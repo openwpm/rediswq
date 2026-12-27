@@ -83,14 +83,6 @@ class RedisWQ:
         """Return the ID for this session."""
         return self._session
 
-    def _main_qsize(self) -> int:
-        """Return the size of the main queue."""
-        return self._db.llen(self._main_q_key)
-
-    def _processing_qsize(self) -> int:
-        """Return the size of the processing queue."""
-        return self._db.llen(self._processing_q_key)
-
     def empty(self) -> bool:
         """Return True if the queue is empty, including work being done,
         False otherwise.
@@ -98,7 +90,8 @@ class RedisWQ:
         False does not necessarily mean that there is work available to work
         on right now,
         """
-        return self._main_qsize() == 0 and self._processing_qsize() == 0
+        # One command, or a job on its way from one list to the other is missed
+        return self._db.exists(self._main_q_key, self._processing_q_key) == 0
 
     def _maybe_renew_job(self, job: bytes) -> None:
         """Transactionally move job from the processing to the work queue.

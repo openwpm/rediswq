@@ -33,6 +33,7 @@ The queue code as used in [OpenWPM](https://github.com/openwpm/OpenWPM).
 - `complete()` no longer removes the lease of a worker that gets the job in the same
   moment.
 - `lease()` with a wrong `lease_secs`, such as `0.5`, no longer costs the job a retry.
+- `empty()` no longer returns `True` while a job is put back into the queue.
 
 ### Other changes
 
