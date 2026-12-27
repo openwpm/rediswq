@@ -1,7 +1,3 @@
-import socket
-import subprocess
-from collections.abc import Iterator
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -13,20 +9,11 @@ JOB = b"1,http://example.com"
 
 
 @pytest.fixture
-def server(tmp_path: Path) -> Iterator[dict[str, Any]]:
-    with socket.create_server(("127.0.0.1", 0)) as s:
-        port = s.getsockname()[1]
-    command = f"redis-server --bind 127.0.0.1 --port {port} --dir".split()
-    with subprocess.Popen(
-        [*command, str(tmp_path), "--save", ""], stdout=subprocess.PIPE, text=True
-    ) as process:
-        try:
-            assert process.stdout
-            assert any("Ready to accept" in line for line in process.stdout)
-            redis.Redis(port=port).rpush("queue", JOB)
-            yield {"name": "queue", "port": port}
-        finally:
-            process.terminate()
+def server(port: int) -> dict[str, Any]:
+    db = redis.Redis(port=port)
+    db.flushdb()
+    db.rpush("queue", JOB)
+    return {"name": "queue", "port": port}
 
 
 def test_job_and_lease_are_taken_in_one_step(server: dict[str, Any]) -> None:
