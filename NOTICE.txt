@@ -1,0 +1,18 @@
+RedisWQ
+Licensed under the GNU General Public License, version 3, see LICENSE.txt.
+
+Version 0.1 was published under the MIT License.
+
+The queue is based on rediswq.py from the Kubernetes documentation
+https://kubernetes.io/docs/tasks/job/fine-parallel-processing-work-queue/
+Copyright The Kubernetes Authors
+Licensed under CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+It was changed since: other workers get a job when its lease expires, up to a
+number of retries, leases can be renewed, and a job is taken in one step.
+It was itself based on
+http://peter-hoffmann.com/2012/python-simple-queue-redis-queue.html and on the Redis
+documentation of RPOPLPUSH.
+
+These changes come from OpenWPM, https://github.com/openwpm/OpenWPM
+Copyright Steven Englehardt and the OpenWPM contributors
+Licensed under the GNU General Public License, version 3.

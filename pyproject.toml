@@ -1,5 +1,45 @@
 [build-system]
-# These are the assumed default build requirements from pip:
-# https://pip.pypa.io/en/stable/reference/pip/#pep-517-and-518-support
-requires = ["setuptools>=40.8.0", "wheel"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
+
+[project]
+name = "rediswq"
+version = "0.2.0"
+description = "A Redis-based work queue"
+readme = "README.md"
+license = "GPL-3.0-only"
+license-files = ["LICENSE.txt", "NOTICE.txt"]
+authors = [{ name = "vringar" }]
+keywords = ["redis", "distributed"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+    "Typing :: Typed",
+]
+requires-python = ">=3.11"
+dependencies = ["redis>=6"]
+
+[project.urls]
+Source = "https://github.com/openwpm/rediswq"
+"Bug Reports" = "https://github.com/openwpm/rediswq/issues"
+
+[dependency-groups]
+dev = ["mypy>=1.18", "pytest>=8.4", "ruff>=0.14"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.mypy]
+strict = true
+warn_return_any = false
+untyped_calls_exclude = ["redis"]
+files = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["B", "E4", "E7", "E9", "F", "I", "UP"]
