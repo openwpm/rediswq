@@ -52,6 +52,7 @@ The tests start their own `redis-server`, which has to be installed.
 
 ```
 uv run pytest
+uv run pytest -k any_order --hypothesis-profile=nightly  # Minutes, new examples
 uv run mypy
 uv run ruff check
 uv run ruff format
