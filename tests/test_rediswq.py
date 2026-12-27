@@ -112,28 +112,6 @@ def test_any_job_can_be_leased(server: dict[str, Any], job: bytes) -> None:
     assert other.empty() and db.keys() == []
 
 
-def test_late_complete_keeps_the_lease_of_another_worker(
-    server: dict[str, Any], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    late, other = RedisWQ(**server), RedisWQ(**server)
-    assert late.lease() == JOB
-    redis.Redis(port=server["port"]).delete(late._lease_key(JOB))
-    other.check_expired_leases()
-    leased = []
-    lrem = late._db.lrem
-
-    def lrem_before_other_leases(*args: Any) -> Any:
-        removed = lrem(*args)
-        leased.append(other.lease())
-        return removed
-
-    # Not called if the commands are sent as one transaction
-    monkeypatch.setattr(late._db, "lrem", lrem_before_other_leases)
-    late.complete(JOB)
-    assert leased or other.lease() == JOB
-    assert other.renew_lease(JOB)
-
-
 def test_lease_is_found_with_any_encoding(server: dict[str, Any]) -> None:
     server = {**server, "name": "café", "encoding": "latin-1"}
     worker = RedisWQ(**server)
@@ -190,3 +168,19 @@ def test_queue_is_not_empty_while_a_job_is_put_back(
         worker._db, "execute_command", execute_before_other_puts_it_back
     )
     assert not worker.empty()
+
+
+def test_late_complete_takes_the_job_out_of_the_queue(server: dict[str, Any]) -> None:
+    worker = RedisWQ(**server)
+    db = redis.Redis(port=server["port"])
+    assert worker.lease() == JOB
+    db.lpush("queue", b"other")
+    db.delete(worker._lease_key(JOB))
+    worker.check_expired_leases()
+    worker.complete(JOB)
+    assert db.lrange("queue", 0, -1) == [b"other"]
+    assert worker.get_retry_number(JOB) == 0
+
+    db.config_resetstat()
+    worker.complete(JOB)
+    assert db.info("commandstats")["cmdstat_lrem"]["calls"] == 1  # Not the whole queue

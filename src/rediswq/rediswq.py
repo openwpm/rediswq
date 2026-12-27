@@ -25,6 +25,16 @@ redis.call("SETEX", KEYS[1], ARGV[1], ARGV[2])
 return 1
 """
 
+# The queue can be long, so only look there if the job has been put back, which counts
+# as a retry and is at its end
+_COMPLETE = """
+local retried = redis.call("HDEL", KEYS[3], ARGV[1]) == 1
+if redis.call("LREM", KEYS[1], 0, ARGV[1]) == 0 and retried then
+    redis.call("LREM", KEYS[2], -1, ARGV[1])
+end
+redis.call("DEL", KEYS[4])
+"""
+
 
 class RedisWQ:
     """Simple Finite Work Queue with Redis Backend
@@ -65,6 +75,7 @@ class RedisWQ:
         self._db: Any = redis.Redis(**redis_kwargs)
         self._lease = self._db.register_script(_LEASE)
         self._renew = self._db.register_script(_RENEW)
+        self._complete = self._db.register_script(_COMPLETE)
         # The session ID will uniquely identify this "worker".
         self._session = str(uuid.uuid4())
         # Work queue is implemented as two queues: main, and processing.
@@ -263,14 +274,14 @@ class RedisWQ:
     def complete(self, job: bytes) -> None:
         """Complete working on the `job`.
 
-        If the lease expired, the item may not have completed, and some
-        other worker may have picked it up.  There is no indication
-        of what happened.
+        If the lease expired, the job may be waiting for another worker, or
+        another worker may have leased it. It counts as completed all the
+        same, and there is no indication of what happened.
         """
-        # If our lease expired, another worker could lease the job in between
-        # and lose its lease here
-        pipe = self._db.pipeline(transaction=True)
-        pipe.lrem(self._processing_q_key, 0, job)
-        pipe.hdel(self._retry_hash_map_key, job)
-        pipe.delete(self._lease_key(job))
-        pipe.execute()
+        keys: list[bytes | str] = [
+            self._processing_q_key,
+            self._main_q_key,
+            self._retry_hash_map_key,
+            self._lease_key(job),
+        ]
+        self._complete(keys=keys, args=[job])
