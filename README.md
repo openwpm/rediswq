@@ -32,7 +32,8 @@ while not queue.empty():
     queue.complete(job)
 ```
 
-- Jobs are `bytes`.
+- Jobs are `bytes`. Do not queue a value again while workers run: a late `complete()`
+  could remove it.
 - `lease()` does not wait for a job.
 - If the answer to `lease()` is lost, redis-py asks again. The job of the first answer
   then waits until its lease expires.
@@ -40,7 +41,8 @@ while not queue.empty():
   dropped for good, with a warning in the log, even if its worker is only slow.
 - If `renew_lease()` returns `False`, the lease has expired, and another worker may have
   the job.
-- `complete()` also ends the lease of another worker that got the job in the meantime.
+- `complete()` also counts after the lease expired: nobody gets the job again, and a
+  worker that has it by now loses its lease.
 - Redis Cluster is not supported.
 - It logs to `logging.getLogger("rediswq")`.
 

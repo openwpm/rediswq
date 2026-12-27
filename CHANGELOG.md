@@ -34,6 +34,8 @@ The queue code as used in [OpenWPM](https://github.com/openwpm/OpenWPM).
   moment.
 - `lease()` with a wrong `lease_secs`, such as `0.5`, no longer costs the job a retry.
 - `empty()` no longer returns `True` while a job is put back into the queue.
+- `complete()` after the lease expired also removes a job that waits in the queue
+  again. It ran once more, and could exceed `max_retries`.
 
 ### Other changes
 
